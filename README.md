@@ -10,6 +10,7 @@ Reusable GitHub Actions workflows for CORS Pimcore projects and bundles.
 |---|---|---|
 | `project-ci.yaml` | `.project-gitlab-ci.yml` include | Test → Build → Manifest für Pimcore-Projekte in einem Aufruf. Der Caller `ci.yaml` ist in allen Projekt-Repos identisch (File-Sync); Registry-Pfad und Manifest-Repo werden aus dem Repo-Namen abgeleitet, Overrides per Repo-Variablen `GCP_REGISTRY_PATH`, `CD_REPO`, `NGINX_VERSION` |
 | `php-test.yaml` | `test` stage (project + bundle) | ECS, PHPStan, Psalm, Twig/YAML/Container lint, Helm lint, PHPUnit (unit and functional, see [PHPUnit](#phpunit)), Infection (see [Mutation testing](#mutation-testing)) |
+| `behat.yaml` | — | Behat suites of a bundle on CoreShop's testing kit (mirror of coreshop/workflow-collection's `behat.yml`, see [Behat](#behat)) |
 | `containerize.yaml` | `build_and_push` stage | Multi-target Docker build, GHCR or GCP registry; targets missing from the Dockerfile are skipped (pimcore-docker 9.x and 10.x projects) |
 | `update-manifest.yaml` | `update_manifest` stage | CD repo update via yq or helm template (GitOps) |
 | `secobserve-scan.yaml` | — | Trivy scan of the built images or of the lock files, imported into SecObserve (see [SecObserve scan](#secobserve-scan)) |
@@ -133,6 +134,38 @@ push, so the expression falls back to the whole code base there):
 
 The checkout has the full history, so `--git-diff-*` finds its base. Both inputs are also
 forwarded by `project-ci.yaml`.
+
+### Behat
+
+`behat.yaml` runs the Behat suites of a bundle on CoreShop's testing kit: MySQL and OpenSearch as
+service containers, Pimcore installed with the kit's install profile, `coreshop:install`, the bundle's
+installer, then `behat --strict -p <profile>`. It is a mirror of
+`coreshop/workflow-collection/.github/workflows/behat.yml@v1`: that workflow reads the coreshop org
+secrets through `secrets: inherit`, which GitHub only passes to called workflows of the same
+organization, so cors-gmbh repos reach it with every secret empty. The mirror takes the secrets
+explicitly and has one input of its own, `apt-packages` (packages the runner image lacks, e.g. `xsltproc`); inputs
+and steps are otherwise the same, so changes of the original can be taken over 1:1.
+
+```yaml
+jobs:
+  behat:
+    uses: cors-gmbh/shared-workflows/.github/workflows/behat.yaml@main
+    with:
+      php_versions: '["8.4", "8.5"]'
+      pimcore_versions: '["^2026.2"]'
+      install-data-hub: false
+      run-symfony-server: false          # true for the Studio and storefront profiles
+      behat-profile: "default"           # or ui_studio / ui
+      run-bundle-installer: "MyBundle"
+    secrets:
+      composer_auth: ${{ secrets.COMPOSER_AUTH }}
+      # Written to .env.local and .env.test.local; lines with an empty value are dropped, so an unset
+      # secret falls back to the committed .env (e.g. the instance identifier).
+      env_local: |
+        PIMCORE_ENCRYPTION_SECRET=${{ secrets.PIMCORE_ENCRYPTION_SECRET }}
+        PIMCORE_INSTANCE_IDENTIFIER=${{ secrets.PIMCORE_INSTANCE_IDENTIFIER }}
+        PIMCORE_PRODUCT_KEY=${{ secrets.PIMCORE_PRODUCT_KEY }}
+```
 
 ### SecObserve scan
 
