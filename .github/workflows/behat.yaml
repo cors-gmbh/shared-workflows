@@ -3,8 +3,8 @@
 # Mirror of coreshop/workflow-collection/.github/workflows/behat.yml@v1 (328aa255). That workflow
 # reads the coreshop org secrets through `secrets: inherit`, which GitHub only passes to called
 # workflows of the same organization, so a cors-gmbh repo reaches it with every secret empty. This
-# copy takes the secrets explicitly, in the shape php-test.yaml uses (composer_auth, env_local);
-# everything else is unchanged, so improvements of the original can be taken over 1:1.
+# copy takes the secrets explicitly, in the shape php-test.yaml uses (composer_auth, env_local), and has one input
+# of its own (apt-packages); everything else is unchanged, so improvements of the original can be taken over 1:1.
 
 name: Behat
 on:
@@ -49,6 +49,13 @@ on:
         required: false
         type: string
         default: '["^12.0"]'
+      apt-packages:
+        description: >
+          Space-separated apt packages the bundle needs at test time that the runner image lacks (e.g.
+          "xsltproc" for an XSLT export). Not in the original workflow.
+        required: false
+        type: string
+        default: ""
       install-profile:
         description: >
           Install profile FQCN for the Pimcore 2026 install step (ignored on ^12.*, which has no
@@ -149,6 +156,15 @@ jobs:
         ini-values: display_errors=On, display_startup_errors=On, error_reporting=32767
         extensions: intl, gd, simpleXML, dom, exif, fileinfo, iconv, mbstring, mysqli, pdo_mysql, zip, zlib
         tools: symfony
+
+    - name: Install apt packages
+      if: ${{ inputs.apt-packages != '' }}
+      env:
+        APT_PACKAGES: ${{ inputs.apt-packages }}
+      run: |
+        sudo apt-get update -q
+        # shellcheck disable=SC2086 # word splitting is the point: one argument per package
+        sudo apt-get install -y -q --no-install-recommends $APT_PACKAGES
 
     - name: Check PHP Version
       run: php -v

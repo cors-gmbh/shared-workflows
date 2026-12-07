@@ -143,7 +143,8 @@ installer, then `behat --strict -p <profile>`. It is a mirror of
 `coreshop/workflow-collection/.github/workflows/behat.yml@v1`: that workflow reads the coreshop org
 secrets through `secrets: inherit`, which GitHub only passes to called workflows of the same
 organization, so cors-gmbh repos reach it with every secret empty. The mirror takes the secrets
-explicitly; inputs and steps are otherwise the same, so changes of the original can be taken over 1:1.
+explicitly and has one input of its own, `apt-packages` (packages the runner image lacks, e.g. `xsltproc`); inputs
+and steps are otherwise the same, so changes of the original can be taken over 1:1.
 
 ```yaml
 jobs:
